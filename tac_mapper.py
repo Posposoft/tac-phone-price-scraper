@@ -26,6 +26,6 @@ def generate_check_sum(code: str):
             checksum+=int(value)
         else:
             checksum+=digitReplacements[value]
-    checksum = 10-(checksum%10)
+    checksum = (10 - checksum % 10) % 10
     return code + str(checksum)
 
