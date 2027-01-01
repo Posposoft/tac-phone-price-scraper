@@ -26,6 +26,6 @@ def generate_check_sum(code: str):
             checksum+=int(value)
         else:
             checksum+=digitReplacements[value]
-    checksum = 10-(checksum%10)
+    checksum = (10-(checksum%10))%10  # Outer modulo keeps it a single digit when the sum is a multiple of 10
     return code + str(checksum)
 

@@ -26,9 +26,9 @@ def get_product_list(page):
 
 # Obtain product title
 def get_title(new_product, item):
-    if item.css_matches('[data-cy="title-recipe"]'):  # Safety check to prevent errors
-        new_product.name = item.css_first('[class="a-size-base-plus a-color-base a-text-normal"]').text(
-            deep=False, strip=True)
+    title = item.css_first('[data-cy="title-recipe"] a h2')  # The h2 outside the link is the brand name
+    if title is not None:  # Safety check to prevent errors
+        new_product.name = title.text(deep=True, strip=True)
         new_product.used = "(Renewed)" in new_product.name
 
 # Obtain product condition
@@ -55,10 +55,10 @@ def get_seller(new_product, item):
 
 # Obtain product ratings
 def get_ratings(new_product, item):
-    if item.css_matches('[class|="a-icon a-icon-star-small a-star-small"]'):
+    stars = item.css_first('[class*="a-icon-star"]')  # Matches both the small and mini star icons
+    if stars is not None:
         try:
-            new_product.rating = float(
-                item.css_first('[class|="a-icon a-icon-star-small a-star-small"]').text(deep=True, strip=True)[:3])
+            new_product.rating = float(stars.text(deep=True, strip=True)[:3])
         except ValueError:
             print(f"Failed at converting rating to float for {new_product.link}")
 

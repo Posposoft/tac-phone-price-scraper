@@ -13,9 +13,17 @@ IMEI and use an IMEI checker to obtain the common phone name. The IMEI checker a
 Scrapes data from Amazon, Ebay, Bestbuy, Canada Computers and Walmart. Finds prices, names, conditions, sellers, and product links. Uses playwright to access pages and selectolax to parse HTML. Data is processed to remove bad products.
 
 # Running
-Simply run gui.exe in the dist folder if on Windows. On Linux or Mac, simply install the requirements and run gui.py. <br>
-<b>Note: </b>Playwright's Firefox browser must be installed on your computer to use this application. You can run ````py -m playwright install```` after running ````pip install playwright````. Alternatively, if you run the app, it will try to install the browsers
-for you automatically.
+The app runs from source and needs Python 3.12:
+
+```
+pip install -r requirements.txt
+python -m playwright install firefox
+python gui.py
+```
+
+<b>Note: </b>Playwright's Firefox browser must be installed on your computer to use this application, which is what the second command does.
+
+If a website blocks the scraper or changes its layout, the app still shows the results from the other websites.
 
 # How to Use
 Simply input a TAC and wait for the scraper to complete. Once the data is collected, you may order it by clicking the column headers. Single clicks on any cell copies the text to your clipboard, and double clicks on link cells open the link in your browser.  

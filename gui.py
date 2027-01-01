@@ -1,6 +1,7 @@
 from PyQt5 import QtCore, QtGui, QtWidgets
 from playwright.sync_api import sync_playwright
 import os
+import requests
 import table_widget
 import tac_mapper
 import process
@@ -104,7 +105,7 @@ class Ui_MainWindow(object):
                 self.modelLabel.setText("Model: " + self.worker.model)
                 self.table.update_table(self.worker.products)
                 self.table.toggle_sorting(True)
-            # Create error messages for 3 cases
+            # Create error messages for the failure cases
             case 1:
                 dlg = CustomDialog("The TAC entered must be 8 digits long!")
                 dlg.exec_()
@@ -114,6 +115,12 @@ class Ui_MainWindow(object):
             case 3:
                 dlg = CustomDialog("No results are available for the TAC entered")
                 dlg.exec_()
+            case 4:
+                dlg = CustomDialog("The TAC lookup service is unavailable. Please try again later.")
+                dlg.exec_()
+        if self.worker.failed_sites:
+            dlg = CustomDialog("These websites could not be scraped: " + ", ".join(self.worker.failed_sites))
+            dlg.exec_()
 
     # Disable GUI while installing playwright browsers
     def start_playwright_install_thread(self):
@@ -165,7 +172,8 @@ class ScraperWorker(QtCore.QObject):
         self.task = ""
         self.name = ""
         self.model = ""
-        self.error = 0  # 0 = Good, 1 = TAC length error, 2 = TAC not found in database, 3 = No valid results scraped
+        self.failed_sites = []  # Websites that raised an error while scraping
+        self.error = 0  # 0 = Good, 1 = TAC length error, 2 = TAC not found in database, 3 = No valid results scraped, 4 = TAC lookup service unavailable
 
     processChanged = QtCore.pyqtSignal(str)  # Signal to update loading label
     finished = QtCore.pyqtSignal()  # Signal to end thread
@@ -197,7 +205,12 @@ class ScraperWorker(QtCore.QObject):
         if len(self.text) != 8:
             self.error = 1  # TAC length error
             return
-        res = tac_mapper.process_tac_code(self.text)
+        try:
+            res = tac_mapper.process_tac_code(self.text)
+        except (requests.RequestException, ValueError) as e:  # Service unreachable, or the reply was not JSON
+            print(f"Failed at looking up TAC: {e}")
+            self.error = 4  # TAC lookup service error
+            return
         match res:
             case "-2":
                 self.error = 2  # TAC validity error
@@ -215,16 +228,20 @@ class ScraperWorker(QtCore.QObject):
         # Get search query
         query = self.produce_search_query(doc)
         # Scrape websites and update loading label
-        self.processChanged.emit("Scraping Amazon...")
-        self.products += amazon_scraper.run(query, page)
-        self.processChanged.emit("Scraping eBay...")
-        self.products += ebay_scraper.run(query, page)
-        self.processChanged.emit("Scraping Walmart...")
-        self.products += walmart_scraper.run(query, page)
-        self.processChanged.emit("Scraping Best Buy...")
-        self.products += bestbuy_scraper.run(query, page)
-        self.processChanged.emit("Scraping Canada Computers...")
-        self.products += canadacomputers_scraper.run(query, page)
+        scrapers = [
+            ("Amazon", amazon_scraper),
+            ("eBay", ebay_scraper),
+            ("Walmart", walmart_scraper),
+            ("Best Buy", bestbuy_scraper),
+            ("Canada Computers", canadacomputers_scraper),
+        ]
+        for site, scraper in scrapers:
+            self.processChanged.emit(f"Scraping {site}...")
+            try:
+                self.products += scraper.run(query, page)
+            except Exception as e:  # One failing website should not discard results from the others
+                print(f"Failed at scraping {site}: {e}")
+                self.failed_sites.append(site)
         # Process data
         self.products = process.process_data(self.products, self.query_words)
         if len(self.products) == 0:
